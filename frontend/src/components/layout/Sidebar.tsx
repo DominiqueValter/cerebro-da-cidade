@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { MouseEvent } from "react";
+import type { FocusEvent, MouseEvent } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -180,7 +180,10 @@ export function Sidebar(props: SidebarProps) {
     onClose?.();
   }
 
-  function showTooltip(event: MouseEvent<HTMLButtonElement>, label: string) {
+  function showTooltip(
+    event: MouseEvent<HTMLButtonElement> | FocusEvent<HTMLButtonElement>,
+    label: string,
+  ) {
     if (!retracted || drawerOpen) return;
 
     const rect = event.currentTarget.getBoundingClientRect();
