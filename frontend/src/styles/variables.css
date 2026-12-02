@@ -51,9 +51,9 @@
   --div-font-size: 0.78rem;
 
   /* Cores Institucionais */
-  --darkBlue: #1d4e89;
-  --darkBlue-transparent: rgba(29, 78, 137, 0.11);
-  --indigo: #3b5998;
+  --darkBlue: #244b40;
+  --darkBlue-transparent: rgba(36, 75, 64, 0.11);
+  --indigo: #315c45;
   --caribean: #1d7874;
   --darkGreen: #173d35;
   --green: #2d6a58;
@@ -82,10 +82,10 @@
   --invertedFontColor: #ffffff;
 
   /* Interação & Foco */
-  --link-color: #1d4e89;
-  --link-color-hover: #143863;
+  --link-color: #244b40;
+  --link-color-hover: #173d35;
   --hover-medium: #eef3ef;
-  --focusBorda: #1d4e89;
+  --focusBorda: #315c45;
 
   /* Header */
   --header-bg: rgba(255, 255, 255, 0.96);
@@ -96,7 +96,7 @@
   --header-text: #183028;
   --header-role: #647670;
   --avatar-tamanho: 36px;
-  --avatar-bg: #1d4e89;
+  --avatar-bg: #244b40;
   --avatar-text: #ffffff;
 
   /* Sidebar */
@@ -142,12 +142,12 @@ html.dark-mode {
   --text-light: #899b94;
   --text-medium: #cbd7d2;
 
-  --darkBlue: #56a8ff;
-  --darkBlue-transparent: rgba(86, 168, 255, 0.16);
-  --link-color: #6ab4ff;
-  --link-color-hover: #97cbff;
+  --darkBlue: #8fbaa0;
+  --darkBlue-transparent: rgba(143, 186, 160, 0.18);
+  --link-color: #a8d0b6;
+  --link-color-hover: #c4e2ce;
   --hover-medium: #22302b;
-  --focusBorda: #56a8ff;
+  --focusBorda: #a8d0b6;
 
   --header-bg: rgba(22, 31, 28, 0.96);
   --header-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { MouseEvent } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -72,6 +73,8 @@ const NAV_GROUPS: Array<{
   },
 ];
 
+const TOOLTIP_ID = "sidebar-navigation-tooltip";
+
 export function Sidebar(props: SidebarProps) {
   const {
     activeTab,
@@ -105,23 +108,16 @@ export function Sidebar(props: SidebarProps) {
     section;
 
   const [internalActive, setInternalActive] = useState<string>("overview");
+
   const current = externalActive ?? internalActive;
   const drawerOpen = Boolean(open ?? isOpen ?? mobileOpen);
 
-  useEffect(() => {
-    if (externalActive) {
-      setInternalActive(externalActive);
-    }
-  }, [externalActive]);
-
   const [retracted, setRetracted] = useState<boolean>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved !== null) return saved === "true";
+      return localStorage.getItem(STORAGE_KEY) === "true";
     } catch {
-      // ignora restrição de storage
+      return false;
     }
-    return false;
   });
 
   const [tooltip, setTooltip] = useState<TooltipState>({
@@ -132,33 +128,63 @@ export function Sidebar(props: SidebarProps) {
   });
 
   useEffect(() => {
+    if (externalActive) {
+      setInternalActive(externalActive);
+    }
+  }, [externalActive]);
+
+  useEffect(() => {
     const width = retracted ? "72px" : "248px";
+
     document.documentElement.style.setProperty("--sidebar-tmanho", width);
 
     try {
       localStorage.setItem(STORAGE_KEY, String(retracted));
     } catch {
-      // ignora restrição de storage
+      // O funcionamento da sidebar não depende do armazenamento.
     }
 
-    if (!retracted) {
+    setTooltip((prev) => ({ ...prev, visible: false }));
+  }, [retracted]);
+
+  // Fecha o menu lateral ao pressionar Escape.
+  useEffect(() => {
+    if (!drawerOpen) return;
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose?.();
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [drawerOpen, onClose]);
+
+  // Esconde o tooltip sempre que o menu móvel estiver aberto.
+  useEffect(() => {
+    if (drawerOpen) {
       setTooltip((prev) => ({ ...prev, visible: false }));
     }
-  }, [retracted]);
+  }, [drawerOpen]);
 
   function handleSelect(id: NavSection) {
     setInternalActive(id);
+
     const handler = onSelectTab ?? onNavigate ?? onChangeTab ?? onSelect;
+
     handler?.(id);
     onClose?.();
   }
 
-  function handleMouseEnterItem(
-    e: React.MouseEvent<HTMLButtonElement>,
-    label: string,
-  ) {
-    if (!retracted) return;
-    const rect = e.currentTarget.getBoundingClientRect();
+  function showTooltip(event: MouseEvent<HTMLButtonElement>, label: string) {
+    if (!retracted || drawerOpen) return;
+
+    const rect = event.currentTarget.getBoundingClientRect();
+
     setTooltip({
       visible: true,
       text: label,
@@ -167,8 +193,13 @@ export function Sidebar(props: SidebarProps) {
     });
   }
 
-  function handleMouseLeaveItem() {
+  function hideTooltip() {
     setTooltip((prev) => ({ ...prev, visible: false }));
+  }
+
+  function toggleRetracted() {
+    setRetracted((prev) => !prev);
+    hideTooltip();
   }
 
   return (
@@ -187,10 +218,15 @@ export function Sidebar(props: SidebarProps) {
         className={`sidebar ${retracted ? "retracted" : ""} ${
           drawerOpen ? "sidebar-open" : ""
         }`}
+        aria-label="Navegação principal"
       >
-        {/* LOGO / MARCA */}
+        {/* IDENTIDADE VISUAL */}
         <div className="sidebar-brand">
-          <div className="brand-icon" title="Cérebro da Cidade · Curitiba">
+          <div
+            className="brand-icon"
+            title="Cérebro da Cidade · Curitiba"
+            aria-hidden="true"
+          >
             <Activity size={19} />
           </div>
 
@@ -205,8 +241,9 @@ export function Sidebar(props: SidebarProps) {
               className="sidebar-close"
               onClick={onClose}
               aria-label="Fechar menu"
+              title="Fechar menu"
             >
-              <X size={16} />
+              <X size={17} />
             </button>
           )}
         </div>
@@ -216,15 +253,17 @@ export function Sidebar(props: SidebarProps) {
           className="sidebar-city"
           title="Curitiba · PR — Monitoramento Online"
         >
-          <span className="city-indicator" />
+          <span className="city-indicator" aria-hidden="true" />
+
           <div className="city-information">
             <span className="city-name">Curitiba · PR</span>
             <span className="city-region">Núcleo Metropolitano</span>
           </div>
+
           <span className="city-status-tag">ONLINE</span>
         </div>
 
-        {/* NAVEGAÇÃO COM SCROLL SUAVE */}
+        {/* NAVEGAÇÃO */}
         <div className="sidebar-nav-wrapper">
           <nav className="sidebar-navigation" aria-label="Menu principal">
             {NAV_GROUPS.map((group) => (
@@ -238,7 +277,9 @@ export function Sidebar(props: SidebarProps) {
                   return (
                     <div
                       key={item.id}
-                      className={`sidebar-item-row ${isActive ? "is-active" : ""}`}
+                      className={`sidebar-item-row ${
+                        isActive ? "is-active" : ""
+                      }`}
                     >
                       <button
                         type="button"
@@ -246,15 +287,20 @@ export function Sidebar(props: SidebarProps) {
                           isActive ? "navigation-item-active" : ""
                         }`}
                         onClick={() => handleSelect(item.id)}
-                        onMouseEnter={(e) =>
-                          handleMouseEnterItem(e, item.label)
-                        }
-                        onMouseLeave={handleMouseLeaveItem}
+                        onMouseEnter={(event) => showTooltip(event, item.label)}
+                        onMouseLeave={hideTooltip}
+                        onFocus={(event) => showTooltip(event, item.label)}
+                        onBlur={hideTooltip}
                         aria-current={isActive ? "page" : undefined}
+                        aria-describedby={
+                          retracted && tooltip.visible ? TOOLTIP_ID : undefined
+                        }
+                        title={retracted ? item.label : undefined}
                       >
-                        <span className="nav-icon">
-                          <Icon size={18} />
+                        <span className="nav-icon" aria-hidden="true">
+                          <Icon size={19} strokeWidth={1.9} />
                         </span>
+
                         <span className="sidebar-text">{item.label}</span>
                       </button>
                     </div>
@@ -269,15 +315,16 @@ export function Sidebar(props: SidebarProps) {
         <div className="sidebar-bottom">
           <div className="sidebar-footer" title={`${userName} — ${userRole}`}>
             <div className="sidebar-footer-top">
-              <span className="sidebar-footer-dot" />
+              <span className="sidebar-footer-dot" aria-hidden="true" />
               <span className="footer-user-name">{userName}</span>
             </div>
+
             <span className="footer-user-role">{userRole}</span>
           </div>
         </div>
       </aside>
 
-      {/* ABA REDONDA DE RECOLHER / EXPANDIR */}
+      {/* CONTROLE DESKTOP DE RECOLHER */}
       <button
         type="button"
         className={`sidebar-toggle ${retracted ? "is-retracted" : ""}`}
@@ -285,16 +332,21 @@ export function Sidebar(props: SidebarProps) {
         aria-expanded={!retracted}
         aria-label={retracted ? "Expandir menu" : "Recolher menu"}
         title={retracted ? "Expandir menu" : "Recolher menu"}
-        onClick={() => setRetracted((prev) => !prev)}
+        onClick={toggleRetracted}
       >
-        <ChevronLeft size={15} />
+        <ChevronLeft size={16} />
       </button>
 
-      {/* TOOLTIP FLUTUANTE QUANDO RECOLHIDA */}
+      {/* TOOLTIP DA SIDEBAR RECOLHIDA */}
       <div
+        id={TOOLTIP_ID}
         role="tooltip"
+        aria-hidden={!tooltip.visible}
         className={`sidebar-tooltip ${tooltip.visible ? "show" : ""}`}
-        style={{ top: `${tooltip.top}px`, left: `${tooltip.left}px` }}
+        style={{
+          top: `${tooltip.top}px`,
+          left: `${tooltip.left}px`,
+        }}
       >
         {tooltip.text}
       </div>

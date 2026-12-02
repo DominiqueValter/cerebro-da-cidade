@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Menu,
-  Bell,
-  MapPin,
   LogOut,
   Sun,
   Moon,
@@ -12,15 +10,12 @@ import {
   User,
   ChevronDown,
   Shield,
-  Waves,
-  AlertTriangle,
-  Car,
 } from "lucide-react";
 
-import { urbanEvents } from "../../features/overview/data/urbanEvents";
-import type { UrbanEventCategory } from "../../features/overview/data/urbanEvents";
 import type { AppPage } from "../../App";
 import type { AuthUser } from "../../features/auth/LoginScreen";
+import { NotificationBellMenu } from "../NotificationBellMenu";
+import { ApiStatusPill } from "../ApiStatusPill";
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -48,12 +43,6 @@ const pageSections: Record<AppPage, string> = {
   "risk-analysis": "Inteligência",
 };
 
-const categoryLabels: Record<UrbanEventCategory, string> = {
-  traffic: "Trânsito",
-  flood: "Alagamentos",
-  incident: "Ocorrências",
-};
-
 export function Header({
   onMenuClick,
   activePage,
@@ -61,9 +50,9 @@ export function Header({
   onLogout,
   savedNeighborhoods = [],
 }: HeaderProps) {
-  const [openDropdown, setOpenDropdown] = useState<
-    "notifications" | "a11y" | "profile" | null
-  >(null);
+  const [openDropdown, setOpenDropdown] = useState<"a11y" | "profile" | null>(
+    null,
+  );
 
   const [darkMode, setDarkMode] = useState<boolean>(
     () => localStorage.getItem("cerebro_theme") === "dark",
@@ -111,7 +100,7 @@ export function Header({
   }, [fontMode]);
 
   useEffect(() => {
-    function handleOutside(event: MouseEvent) {
+    function handleOutside(event: PointerEvent) {
       if (
         headerActionsRef.current &&
         !headerActionsRef.current.contains(event.target as Node)
@@ -119,20 +108,17 @@ export function Header({
         setOpenDropdown(null);
       }
     }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpenDropdown(null);
+    }
 
-  const visibleEvents = useMemo(() => {
-    if (!isCitizen) return urbanEvents;
-    return urbanEvents.filter((ev) =>
-      savedNeighborhoods.some(
-        (saved) =>
-          ev.neighborhood.toLowerCase().includes(saved.toLowerCase()) ||
-          saved.toLowerCase().includes(ev.neighborhood.toLowerCase()),
-      ),
-    );
-  }, [isCitizen, savedNeighborhoods]);
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
 
   const userInitials = useMemo(() => {
     const parts = user.name.trim().split(/\s+/);
@@ -179,11 +165,6 @@ export function Header({
         <div className="header-spacer" />
 
         <div className="header-actions" ref={headerActionsRef}>
-          <div className="header-location-pill" title="Município monitorado">
-            <MapPin size={13} />
-            <span>Curitiba · PR</span>
-          </div>
-
           {/* 1. DROPDOWN DE ACESSIBILIDADE */}
           <div className="dropdown">
             <button
@@ -194,12 +175,18 @@ export function Header({
               }
               title="Recursos de acessibilidade"
               aria-label="Recursos de acessibilidade"
+              aria-expanded={openDropdown === "a11y"}
+              aria-haspopup="true"
+              aria-controls="a11y-menu"
             >
               <Accessibility size={19} />
             </button>
 
             <div
+              id="a11y-menu"
               className={`drop-menu a11y-dropdown-menu ${openDropdown === "a11y" ? "open" : ""}`}
+              aria-hidden={openDropdown !== "a11y"}
+              inert={openDropdown !== "a11y"}
             >
               <div className="dropdown-section-title">Tamanho do texto</div>
               <div className="a11y-font-size-row">
@@ -273,103 +260,27 @@ export function Header({
           >
             {darkMode ? <Sun size={19} /> : <Moon size={19} />}
           </button>
-
-          {/* 3. NOTIFICAÇÕES COM BADGE NUMÉRICO */}
-          <div className="notification-dropdown">
-            <button
-              type="button"
-              className="icon-btnHeader notification-button"
-              onClick={() =>
-                setOpenDropdown((prev) =>
-                  prev === "notifications" ? null : "notifications",
-                )
-              }
-              aria-label="Notificações"
-            >
-              <Bell size={19} />
-              {visibleEvents.length > 0 && (
-                <span className="notification-badge">
-                  {visibleEvents.length}
-                </span>
-              )}
-            </button>
-
-            <div
-              className={`notification-menu ${openDropdown === "notifications" ? "open" : ""}`}
-            >
-              <div className="notification-header">
-                <strong>
-                  {isCitizen
-                    ? "Alertas dos seus bairros"
-                    : "Notificações operacionais"}
-                </strong>
-                <span className="mark-all-read">
-                  {visibleEvents.length} ativo(s)
-                </span>
-              </div>
-
-              <div className="notification-list">
-                {visibleEvents.length === 0 ? (
-                  <div className="notification-item">
-                    <div className="notification-content">
-                      <strong>Nenhum alerta ativo</strong>
-                      <span>
-                        Salve bairros no painel para receber notificações.
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  visibleEvents.slice(0, 5).map((ev) => (
-                    <div className="notification-item" key={ev.id}>
-                      <div className="notification-icon">
-                        {ev.category === "flood" ? (
-                          <Waves size={15} />
-                        ) : ev.category === "traffic" ? (
-                          <Car size={15} />
-                        ) : (
-                          <AlertTriangle size={15} />
-                        )}
-                      </div>
-                      <div className="notification-content">
-                        <div className="notification-title">
-                          <strong>{ev.neighborhood}</strong>
-                          <small>{ev.time}</small>
-                        </div>
-                        <span>
-                          {categoryLabels[ev.category]} · {ev.title}
-                        </span>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="notification-footer">
-                {isCitizen
-                  ? `Monitorando ${savedNeighborhoods.length} bairro(s) salvo(s)`
-                  : `CCO Curitiba · ${urbanEvents.length} eventos no sistema`}
-              </div>
-            </div>
-          </div>
+          <ApiStatusPill />
+          {/* 3. NOTIFICAÇÕES: componente único */}
+          <NotificationBellMenu
+            savedNeighborhoods={savedNeighborhoods}
+            precipContext={null}
+          />
 
           {/* 4. USER-BOX (NOME + CARGO + AVATAR + MENU DE PERFIL) */}
           <div className="dropdown">
-            <div
+            <button
+              type="button"
               className="user-box"
-              role="button"
-              tabIndex={0}
+              aria-label={`Abrir menu da conta de ${user.name}`}
+              aria-expanded={openDropdown === "profile"}
+              aria-haspopup="true"
+              aria-controls="profile-menu"
               onClick={() =>
                 setOpenDropdown((prev) =>
                   prev === "profile" ? null : "profile",
                 )
               }
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setOpenDropdown((prev) =>
-                    prev === "profile" ? null : "profile",
-                  );
-                }
-              }}
             >
               <div className="user-info">
                 <div className="username">{user.name}</div>
@@ -379,22 +290,25 @@ export function Header({
               </div>
               <div className="avatar">{userInitials}</div>
               <ChevronDown size={14} className="user-box-caret" />
-            </div>
+            </button>
 
             <div
+              id="profile-menu"
               className={`drop-menu profile-drop-menu ${openDropdown === "profile" ? "open" : ""}`}
+              aria-hidden={openDropdown !== "profile"}
+              inert={openDropdown !== "profile"}
             >
               <div className="profile-drop-header">
                 <strong>{user.name}</strong>
                 <span>{user.email}</span>
               </div>
 
-              <div className="menu-item">
+              <div className="menu-item menu-item-static">
                 <User size={15} />
                 <span>Meu Perfil</span>
               </div>
 
-              <div className="menu-item">
+              <div className="menu-item menu-item-static">
                 <Shield size={15} />
                 <span>
                   Acesso:{" "}

@@ -7,8 +7,11 @@ import {
   Bookmark,
   BookmarkCheck,
   Bus,
+  ChevronDown,
+  ChevronUp,
   CloudRain,
   Droplets,
+  Info,
   MapPin,
   Navigation,
   PhoneCall,
@@ -33,6 +36,7 @@ import { generatePredictiveOccurrences } from "../../services/prediction/predict
 import { getNearbyTransitImpact } from "../../services/mobility/transitService";
 import type { NearbyTransitImpact } from "../../services/mobility/transitService";
 import type { AuthUser } from "../auth/LoginScreen";
+import { Skeleton } from "../../components/Skeleton";
 
 interface CitizenPortalProps {
   user: AuthUser;
@@ -69,8 +73,13 @@ export function CitizenPortal({
   const [destTransit, setDestTransit] = useState<NearbyTransitImpact | null>(
     null,
   );
-  const [routeLoading, setRouteLoading] = useState(false);
 
+  const [showFormulaPopover, setShowFormulaPopover] = useState(false);
+  useEffect(() => {
+    setShowFormulaPopover(false);
+  }, [selectedNeighborhood]);
+
+  const [routeLoading, setRouteLoading] = useState(false);
   useEffect(() => {
     let cancelled = false;
     getPrecipitationContext()
@@ -82,6 +91,22 @@ export function CitizenPortal({
       cancelled = true;
     };
   }, []);
+
+  const [showAllRouteAlerts, setShowAllRouteAlerts] = useState(false);
+  const [expandedSecondaryIds, setExpandedSecondaryIds] = useState<string[]>(
+    [],
+  );
+
+  useEffect(() => {
+    setShowAllRouteAlerts(false);
+    setExpandedSecondaryIds([]);
+  }, [originNeighborhood, destinationNeighborhood]);
+
+  function toggleSecondaryAlert(id: string) {
+    setExpandedSecondaryIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
 
   const currentRegion = useMemo(
     () =>
@@ -158,10 +183,34 @@ export function CitizenPortal({
             ? 22
             : 10;
 
+    const tierLabel =
+      currentRegion.historicalFloodTier === "critical"
+        ? "Crítico"
+        : currentRegion.historicalFloodTier === "high"
+          ? "Alto"
+          : currentRegion.historicalFloodTier === "moderate"
+            ? "Moderado"
+            : "Baixo";
+
+    const drainagePoints = Number(
+      (currentRegion.baseDrainage * 0.65).toFixed(1),
+    );
+    const rainPoints = Number((rain6h * 5).toFixed(1));
+
     const score = Math.min(
       100,
-      Math.round(currentRegion.baseDrainage * 0.65 + tierScore + rain6h * 5),
+      Math.round(drainagePoints + tierScore + rainPoints),
     );
+
+    const breakdown = {
+      baseDrainage: currentRegion.baseDrainage,
+      drainagePoints,
+      watershed: currentRegion.watershed,
+      tierLabel,
+      tierScore,
+      rain6h,
+      rainPoints,
+    };
 
     if (score >= 65) {
       return {
@@ -170,6 +219,7 @@ export function CitizenPortal({
         label: "Risco Alto de Alagamento",
         advice:
           "Evite ruas próximas a córregos e fundos de vale. Prefira vias mais altas.",
+        breakdown,
       };
     }
     if (score >= 42) {
@@ -179,6 +229,7 @@ export function CitizenPortal({
         label: "Risco Moderado de Acúmulo",
         advice:
           "Possibilidade de poças em cruzamentos planos caso a chuva aumente.",
+        breakdown,
       };
     }
     return {
@@ -186,25 +237,37 @@ export function CitizenPortal({
       level: "low" as const,
       label: "Situação Normal · Risco Baixo",
       advice: "Boa drenagem e sem indícios de alagamento na região.",
+      breakdown,
     };
   }, [currentRegion, neighborhoodWeather]);
 
   const routeCheck = useMemo(() => {
-    const routeEvents = allOccurrences.filter(
-      (ev) =>
-        ev.neighborhood
-          .toLowerCase()
-          .includes(originNeighborhood.toLowerCase()) ||
-        originNeighborhood
-          .toLowerCase()
-          .includes(ev.neighborhood.toLowerCase()) ||
-        ev.neighborhood
-          .toLowerCase()
-          .includes(destinationNeighborhood.toLowerCase()) ||
-        destinationNeighborhood
-          .toLowerCase()
-          .includes(ev.neighborhood.toLowerCase()),
-    );
+    const severityRank: Record<string, number> = {
+      high: 0,
+      medium: 1,
+      low: 2,
+    };
+
+    const routeEvents = allOccurrences
+      .filter(
+        (ev) =>
+          ev.neighborhood
+            .toLowerCase()
+            .includes(originNeighborhood.toLowerCase()) ||
+          originNeighborhood
+            .toLowerCase()
+            .includes(ev.neighborhood.toLowerCase()) ||
+          ev.neighborhood
+            .toLowerCase()
+            .includes(destinationNeighborhood.toLowerCase()) ||
+          destinationNeighborhood
+            .toLowerCase()
+            .includes(ev.neighborhood.toLowerCase()),
+      )
+      .sort(
+        (a, b) =>
+          (severityRank[a.severity] ?? 3) - (severityRank[b.severity] ?? 3),
+      );
 
     const hasFlood = routeEvents.some((e) => e.category === "flood");
     const hasHighTraffic = routeEvents.some(
@@ -354,10 +417,87 @@ export function CitizenPortal({
                     <Waves size={15} />
                     <span>Drenagem urbana</span>
                   </span>
-                  <span className={`risk-pill-badge ${floodAssessment.level}`}>
-                    Risco {floodAssessment.score}%
-                  </span>
+
+                  <div className="cp-risk-badges">
+                    <button
+                      type="button"
+                      className="cp-formula-trigger"
+                      onClick={() => setShowFormulaPopover((prev) => !prev)}
+                      aria-expanded={showFormulaPopover}
+                    >
+                      <Info size={13} />
+                      <span>Como calculamos?</span>
+                    </button>
+
+                    <span
+                      className={`risk-pill-badge ${floodAssessment.level}`}
+                    >
+                      Risco {floodAssessment.score}%
+                    </span>
+                  </div>
                 </div>
+
+                {showFormulaPopover && (
+                  <div
+                    className="cp-formula-popover"
+                    role="region"
+                    aria-label="Detalhamento do cálculo de risco"
+                  >
+                    <div className="cp-formula-popover-head">
+                      <strong>
+                        Composição do índice ({selectedNeighborhood})
+                      </strong>
+                      <button
+                        type="button"
+                        className="cp-formula-close"
+                        onClick={() => setShowFormulaPopover(false)}
+                        aria-label="Fechar detalhamento"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+
+                    <ul className="cp-formula-list">
+                      <li>
+                        <span>
+                          Drenagem e solo (
+                          {floodAssessment.breakdown.baseDrainage} × 0,65)
+                        </span>
+                        <strong>
+                          +{floodAssessment.breakdown.drainagePoints} pts
+                        </strong>
+                      </li>
+                      <li>
+                        <span>
+                          Histórico {floodAssessment.breakdown.watershed} (
+                          {floodAssessment.breakdown.tierLabel})
+                        </span>
+                        <strong>
+                          +{floodAssessment.breakdown.tierScore} pts
+                        </strong>
+                      </li>
+                      <li>
+                        <span>
+                          Chuva prevista 6h ({floodAssessment.breakdown.rain6h}{" "}
+                          mm × 5)
+                        </span>
+                        <strong>
+                          +{floodAssessment.breakdown.rainPoints} pts
+                        </strong>
+                      </li>
+                    </ul>
+
+                    <div className="cp-formula-total">
+                      <span>Índice consolidado (teto 100)</span>
+                      <strong>{floodAssessment.score} / 100</strong>
+                    </div>
+
+                    <small className="cp-formula-footnote">
+                      Modelo heurístico determinístico calibrado com a série
+                      hidrológica ENAU/ABRHidro e previsão Open-Meteo.
+                    </small>
+                  </div>
+                )}
 
                 <strong>{floodAssessment.label}</strong>
 
@@ -379,14 +519,20 @@ export function CitizenPortal({
                     <span>Chuva prevista (próximas 6h)</span>
                     <Droplets size={14} />
                   </div>
-                  <strong>
-                    {weatherLoading
-                      ? "..."
-                      : `${neighborhoodWeather?.next6HoursTotalMm ?? 0} mm`}
-                  </strong>
+                  {weatherLoading ? (
+                    <Skeleton width="76px" height="24px" />
+                  ) : (
+                    <strong>
+                      {neighborhoodWeather?.next6HoursTotalMm ?? 0} mm
+                    </strong>
+                  )}
                   <small>
                     Probabilidade máx.:{" "}
-                    {neighborhoodWeather?.maxNext6HoursProb ?? 0}%
+                    {weatherLoading ? (
+                      <Skeleton width="34px" height="12px" />
+                    ) : (
+                      `${neighborhoodWeather?.maxNext6HoursProb ?? 0}%`
+                    )}
                   </small>
                 </div>
 
@@ -395,11 +541,11 @@ export function CitizenPortal({
                     <span>Clima agora · Regional {currentRegion.regional}</span>
                     <Thermometer size={14} />
                   </div>
-                  <strong>
-                    {weatherLoading
-                      ? "..."
-                      : `${neighborhoodWeather?.temperatureC ?? 19}°C`}
-                  </strong>
+                  {weatherLoading ? (
+                    <Skeleton width="62px" height="24px" />
+                  ) : (
+                    <strong>{neighborhoodWeather?.temperatureC ?? 19}°C</strong>
+                  )}
                   <small>{currentRegion.soilNote}</small>
                 </div>
               </div>
@@ -484,19 +630,114 @@ export function CitizenPortal({
 
               {routeCheck.routeEvents.length > 0 ? (
                 <div className="cp-route-items">
-                  {routeCheck.routeEvents.slice(0, 3).map((ev) => (
-                    <div key={ev.id} className="cp-route-item">
-                      <div className="cp-route-item-top">
-                        <strong>
-                          {ev.neighborhood} · {ev.conditionLabel}
-                        </strong>
-                        <span className={`risk-pill-badge ${ev.severity}`}>
-                          {ev.time}
-                        </span>
+                  {/* Alerta principal (mais crítico) sempre expandido */}
+                  {(() => {
+                    const primaryEvent = routeCheck.routeEvents[0];
+                    return (
+                      <div
+                        key={primaryEvent.id}
+                        className={`cp-route-item primary ${primaryEvent.severity}`}
+                      >
+                        <div className="cp-route-item-top">
+                          <div className="cp-route-item-title">
+                            <span className="cp-primary-tag">Mais crítico</span>
+                            <strong>
+                              {primaryEvent.neighborhood} ·{" "}
+                              {primaryEvent.conditionLabel}
+                            </strong>
+                          </div>
+                          <span
+                            className={`risk-pill-badge ${primaryEvent.severity}`}
+                          >
+                            {primaryEvent.time}
+                          </span>
+                        </div>
+                        <p>{primaryEvent.description}</p>
                       </div>
-                      <p>{ev.description}</p>
+                    );
+                  })()}
+
+                  {/* Demais avisos agrupados (Progressive Disclosure) */}
+                  {routeCheck.routeEvents.length > 1 && (
+                    <div className="cp-route-secondary-group">
+                      <button
+                        type="button"
+                        className="cp-route-expand-btn"
+                        onClick={() => setShowAllRouteAlerts((prev) => !prev)}
+                        aria-expanded={showAllRouteAlerts}
+                      >
+                        <span>
+                          {showAllRouteAlerts
+                            ? "Ocultar avisos secundários do trajeto"
+                            : routeCheck.routeEvents.length - 1 === 1
+                              ? "Ver mais 1 aviso no trajeto"
+                              : `Ver mais ${routeCheck.routeEvents.length - 1} avisos no trajeto`}
+                        </span>
+                        {showAllRouteAlerts ? (
+                          <ChevronUp size={15} />
+                        ) : (
+                          <ChevronDown size={15} />
+                        )}
+                      </button>
+
+                      {showAllRouteAlerts && (
+                        <div className="cp-route-compact-list">
+                          {routeCheck.routeEvents.slice(1).map((ev) => {
+                            const evId = String(ev.id);
+                            const isRowOpen =
+                              expandedSecondaryIds.includes(evId);
+                            return (
+                              <div
+                                key={ev.id}
+                                className={`cp-route-compact-row ${ev.severity} ${
+                                  isRowOpen ? "expanded" : ""
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  className="cp-route-compact-trigger"
+                                  onClick={() => toggleSecondaryAlert(evId)}
+                                  aria-expanded={isRowOpen}
+                                >
+                                  <span className="cp-route-compact-main">
+                                    <span
+                                      className={`cp-severity-dot ${ev.severity}`}
+                                    />
+                                    <strong>{ev.neighborhood}</strong>
+                                    <span className="cp-route-compact-sep">
+                                      ·
+                                    </span>
+                                    <span className="cp-route-compact-cond">
+                                      {ev.conditionLabel}
+                                    </span>
+                                  </span>
+
+                                  <span className="cp-route-compact-meta">
+                                    <span
+                                      className={`risk-pill-badge ${ev.severity}`}
+                                    >
+                                      {ev.time}
+                                    </span>
+                                    {isRowOpen ? (
+                                      <ChevronUp size={13} />
+                                    ) : (
+                                      <ChevronDown size={13} />
+                                    )}
+                                  </span>
+                                </button>
+
+                                {isRowOpen && (
+                                  <p className="cp-route-compact-desc">
+                                    {ev.description}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  ))}
+                  )}
                 </div>
               ) : (
                 <p className="cp-route-clean">
@@ -517,9 +758,23 @@ export function CitizenPortal({
 
                 <div className="risk-transit-chips">
                   {routeLoading ? (
-                    <span className="smart-routes-empty">
-                      Consultando linhas...
-                    </span>
+                    <>
+                      <Skeleton
+                        width="138px"
+                        height="26px"
+                        borderRadius="999px"
+                      />
+                      <Skeleton
+                        width="156px"
+                        height="26px"
+                        borderRadius="999px"
+                      />
+                      <Skeleton
+                        width="124px"
+                        height="26px"
+                        borderRadius="999px"
+                      />
+                    </>
                   ) : routeCheck.displayLines.length > 0 ? (
                     routeCheck.displayLines.map((line) => (
                       <span key={line.id} className="risk-transit-chip">

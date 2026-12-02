@@ -94,18 +94,19 @@
 }
 
 .header-container {
-  height: 64px;
+  min-height: 68px;
   display: flex;
   align-items: center;
-  padding: 0 28px;
-  gap: 12px;
+  padding: 0 clamp(16px, 2.4vw, 32px);
+  gap: 16px;
 }
 
 .header-left,
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .header-spacer {
@@ -153,7 +154,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(29, 78, 137, 0.24);
+  box-shadow: 0 4px 10px rgba(36, 75, 64, 0.18);
 }
 
 .citizen-brand-header strong {
@@ -211,147 +212,6 @@
 }
 
 /* ============================================================
-   NOTIFICAÇÕES NO HEADER
-   ============================================================ */
-
-.notification-dropdown {
-  position: relative;
-}
-
-.notification-badge {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  background: var(--darkBlue);
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.notification-menu {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  width: 360px;
-  max-height: 450px;
-  overflow-y: auto;
-  background: var(--dropdown-bg);
-  color: var(--dropdown-item-text);
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-  box-shadow: var(--dropdown-shadow);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateY(-6px);
-  transition:
-    opacity 0.16s ease,
-    transform 0.16s ease,
-    visibility 0.16s ease;
-  z-index: 9999;
-}
-
-.notification-menu.open {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translateY(0);
-}
-
-.notification-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border-light);
-}
-
-.mark-all-read {
-  color: var(--darkBlue);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.notification-list {
-  max-height: 330px;
-  overflow-y: auto;
-}
-
-.notification-item {
-  display: flex;
-  gap: 12px;
-  padding: 13px 16px;
-  border-bottom: 1px solid var(--border-soft);
-  background: var(--dropdown-bg);
-  transition: background-color 0.15s ease;
-}
-
-.notification-item:hover {
-  background: var(--dropdown-item-hover);
-}
-
-.notification-icon {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--darkBlue-transparent);
-  color: var(--darkBlue);
-}
-
-.notification-content {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.notification-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.notification-title strong {
-  font-size: 13px;
-}
-
-.notification-title small {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.notification-content span {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--text-sub-color);
-}
-
-.notification-footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px 16px;
-  color: var(--darkBlue);
-  font-size: 12.5px;
-  font-weight: 600;
-  border-top: 1px solid var(--border-light);
-}
-
-/* ============================================================
    USER-BOX & DROPDOWNS (PERFIL + ACESSIBILIDADE)
    ============================================================ */
 
@@ -361,6 +221,11 @@
 }
 
 .user-box {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -370,8 +235,16 @@
   transition: background 0.18s ease;
 }
 
-.user-box:hover {
+.user-box:hover,
+.user-box:focus-visible {
   background: var(--header-bg-hover);
+}
+
+.user-box:focus-visible,
+.icon-btnHeader:focus-visible,
+.a11y-font-size-row button:focus-visible {
+  outline: 2px solid var(--focusBorda);
+  outline-offset: 2px;
 }
 
 .user-info {
@@ -485,6 +358,10 @@
   background: var(--dropdown-item-hover);
   color: var(--darkBlue);
   font-weight: 600;
+}
+
+.menu-item-static {
+  cursor: default;
 }
 
 .menu-item-danger {
@@ -918,6 +795,200 @@
 
 .sidebar-overlay {
   display: none;
+}
+
+/* ============================================================
+   AJUSTES DA SIDEBAR — DESKTOP E MOBILE
+   ============================================================ */
+
+/* Foco acessível nos itens */
+.navigation-item:focus-visible,
+.sidebar-toggle:focus-visible,
+.sidebar-close:focus-visible {
+  outline: 2px solid var(--focusBorda);
+  outline-offset: 3px;
+}
+
+/* Melhor alinhamento do conteúdo */
+.sidebar {
+  min-height: 100vh;
+}
+
+.sidebar-nav-wrapper {
+  min-height: 0;
+  padding: 2px 0;
+}
+
+.navigation-item {
+  min-width: 0;
+}
+
+.navigation-item-active .nav-icon {
+  color: var(--sidebar-active-color);
+}
+
+/* Transição mais suave dos textos */
+.brand-text,
+.city-information,
+.city-status-tag,
+.sidebar-text,
+.navigation-label,
+.footer-user-name,
+.footer-user-role {
+  transition:
+    opacity 0.2s ease,
+    visibility 0.2s ease;
+}
+
+/* ============================================================
+   MOBILE — SIDEBAR COMO DRAWER
+   ============================================================ */
+
+@media (max-width: 900px) {
+  .sidebar,
+  .sidebar.retracted {
+    width: min(288px, 86vw);
+    max-width: calc(100vw - 48px);
+    padding: 0 12px 16px;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+  }
+
+  .sidebar.sidebar-open {
+    transform: translateX(0);
+  }
+
+  /* No celular, a sidebar sempre aparece expandida. */
+  .sidebar.retracted .sidebar-brand {
+    justify-content: flex-start;
+    padding: 0 6px;
+  }
+
+  .sidebar.retracted .brand-text {
+    display: flex;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .sidebar.retracted .sidebar-city {
+    justify-content: flex-start;
+    padding: 10px 12px;
+  }
+
+  .sidebar.retracted .city-information {
+    display: flex;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .sidebar.retracted .city-status-tag {
+    display: inline-flex;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .sidebar.retracted .navigation-label {
+    display: block;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .sidebar.retracted .sidebar-text {
+    display: inline;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .sidebar.retracted .navigation-item {
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 12px;
+    justify-content: flex-start;
+  }
+
+  .sidebar.retracted .sidebar-item-row.is-active::before {
+    left: -12px;
+  }
+
+  .sidebar.retracted .sidebar-footer {
+    align-items: flex-start;
+    padding: 12px 10px 2px;
+  }
+
+  .sidebar.retracted .footer-user-name,
+  .sidebar.retracted .footer-user-role {
+    display: inline;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* O controle de recolher pertence somente ao desktop. */
+  .sidebar-toggle {
+    display: none;
+  }
+
+  .sidebar-tooltip {
+    display: none;
+  }
+
+  .sidebar-close {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    margin-left: auto;
+    padding: 0;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-light);
+    border-radius: 9px;
+    color: var(--text-muted);
+  }
+
+  .sidebar-close:hover {
+    background: var(--surface-active);
+    color: var(--heading-color);
+  }
+
+  .sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: rgba(14, 20, 18, 0.48);
+    cursor: pointer;
+    animation: sidebar-overlay-in 0.2s ease;
+  }
+
+  .sidebar.sidebar-open {
+    z-index: 1002;
+  }
+}
+
+@keyframes sidebar-overlay-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar *,
+  .sidebar-overlay,
+  .sidebar-tooltip {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* ============================================================
@@ -1452,14 +1523,82 @@
 }
 
 @media (max-width: 640px) {
+  .header-container {
+    min-height: 62px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .header-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .header-actions {
+    flex: 0 0 auto;
+    gap: 3px;
+  }
+
   .header-location-pill,
   .user-info,
-  .user-box-caret {
+  .user-box-caret,
+  .api-status-pill .api-status-text {
     display: none;
   }
 
-  .notification-menu {
-    width: calc(100vw - 32px);
-    right: -46px;
+  .citizen-brand-header {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .citizen-brand-mark {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+  }
+
+  .citizen-brand-header strong {
+    font-size: 12px;
+  }
+
+  .citizen-brand-header small {
+    font-size: 10px;
+  }
+
+  .icon-btnHeader {
+    width: 36px;
+    height: 36px;
+  }
+
+  .user-box {
+    padding: 3px;
+  }
+
+  .notif-dropdown {
+    position: fixed;
+    top: 70px;
+    right: 12px;
+    width: min(360px, calc(100vw - 24px));
+    max-width: none;
+  }
+
+  .drop-menu {
+    right: 0;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 380px) {
+  .breadcrumb {
+    gap: 5px;
+    font-size: 10px;
+  }
+
+  .header-actions {
+    gap: 0;
+  }
+
+  .api-status-pill {
+    display: none;
   }
 }
